@@ -29,13 +29,48 @@ class TestPadronizadorChamadosSimulado(unittest.TestCase):
             carregar_configuracao()
         self.assertIn("Credencial ausente", str(contexto.exception))
 
+    @patch("main.load_dotenv")
+    @patch.dict(
+        os.environ,
+        {
+            "GEMINI_API_KEY": "chave_teste_123",
+            "GEMINI_TIMEOUT_SEGUNDOS": "45",
+            "GEMINI_TEMPERATURE": "0.5",
+            "GEMINI_MAX_OUTPUT_TOKENS": "1024",
+            "GEMINI_SYSTEM_INSTRUCTION": "Comportamento customizado",
+        },
+        clear=True,
+    )
+    def test_carregamento_parametros_externos(self, mock_dotenv):
+        """Deve carregar limites de tokens, temperatura e comportamento do ambiente."""
+        cfg = carregar_configuracao()
+        self.assertEqual(cfg["timeout_ms"], 45000)
+        self.assertEqual(cfg["temperature"], 0.5)
+        self.assertEqual(cfg["max_output_tokens"], 1024)
+        self.assertEqual(cfg["system_instruction"], "Comportamento customizado")
+
+    @patch("main.load_dotenv")
+    @patch.dict(
+        os.environ,
+        {"GEMINI_API_KEY": "chave_teste_123", "GEMINI_TEMPERATURE": "5.0"},
+        clear=True,
+    )
+    def test_temperatura_invalida(self, mock_dotenv):
+        """Deve rejeitar temperatura fora do intervalo permitido (0.0 a 2.0)."""
+        with self.assertRaises(ErroConfiguracao):
+            carregar_configuracao()
+
     def test_credencial_invalida_simulada(self):
         """Deve reconhecer erro 400/401 de chave inválida e exibir mensagem compreensível."""
         cliente_falso = MagicMock()
         cliente_falso.models.generate_content.side_effect = APIError(
             400, {"error": {"message": "API_KEY_INVALID"}}
         )
-        config = {"api_key": "chave_invalida", "timeout_ms": 5000, "modelos": ["gemini-3.5-flash-lite"]}
+        config = {
+            "api_key": "chave_invalida",
+            "timeout_ms": 5000,
+            "modelos": ["gemini-3.5-flash-lite"],
+        }
 
         with self.assertRaises(ErroConfiguracao) as contexto:
             chamar_modelo(config, "teste", client=cliente_falso)
@@ -47,7 +82,11 @@ class TestPadronizadorChamadosSimulado(unittest.TestCase):
         cliente_falso.models.generate_content.side_effect = APIError(
             503, {"error": {"message": "503 UNAVAILABLE"}}
         )
-        config = {"api_key": "fake", "timeout_ms": 5000, "modelos": ["modelo-1", "modelo-2"]}
+        config = {
+            "api_key": "fake",
+            "timeout_ms": 5000,
+            "modelos": ["modelo-1", "modelo-2"],
+        }
 
         with self.assertRaises(ErroServicoLLM) as contexto:
             chamar_modelo(config, "teste", client=cliente_falso)
@@ -57,7 +96,11 @@ class TestPadronizadorChamadosSimulado(unittest.TestCase):
         """Deve capturar TimeoutError e retornar mensagem amigável."""
         cliente_falso = MagicMock()
         cliente_falso.models.generate_content.side_effect = TimeoutError("Read timed out")
-        config = {"api_key": "fake", "timeout_ms": 1000, "modelos": ["gemini-3.5-flash-lite"]}
+        config = {
+            "api_key": "fake",
+            "timeout_ms": 1000,
+            "modelos": ["gemini-3.5-flash-lite"],
+        }
 
         with self.assertRaises(ErroServicoLLM) as contexto:
             chamar_modelo(config, "teste", client=cliente_falso)
