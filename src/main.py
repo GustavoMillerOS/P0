@@ -123,11 +123,13 @@ def preparar_solicitacao(relato_usuario: str) -> str:
         raise ValueError("Entrada inválida: o relato do problema não pode estar vazio.")
 
     return f"""
-Analise o relato informal abaixo e converta-o em um chamado técnico estruturado em TEXTO PURO (sem formatação Markdown, sem asteriscos e sem hashtags) contendo obrigatoriamente estes 4 campos exatos:
-- Título do Chamado: (curto e objetivo)
-- Serviço/Equipamento Afetado: (sistema, rede, hardware ou software identificado)
-- Resumo Padronizado: (descrição técnica clara do problema)
-- Prioridade Sugerida: (Baixa, Média ou Alta, acompanhada de uma breve justificativa)
+Analise o relato informal abaixo e converta-o em um chamado técnico estruturado em TEXTO PURO (sem formatação Markdown, sem asteriscos, sem hifens no início e sem hashtags).
+Copie EXATAMENTE os 4 rótulos abaixo, preenchendo apenas o conteúdo após os dois pontos:
+
+Título do Chamado: <título curto e objetivo>
+Serviço/Equipamento Afetado: <sistema, rede, hardware ou software identificado>
+Resumo Padronizado: <descrição técnica clara do problema>
+Prioridade Sugerida: <Baixa, Média ou Alta, acompanhada de uma breve justificativa>
 
 Relato do usuário: "{relato_usuario.strip()}"
 """.strip()
@@ -218,6 +220,11 @@ def tratar_resposta(resposta_bruta: str) -> str:
         )
 
     texto_limpo = resposta_bruta.replace("**", "").replace("*", "").strip()
+
+    # Normaliza variações comuns geradas por modelos leves no segundo rótulo
+    for variacao in ("Equipamento Afetado:", "Serviço Afetado:", "Servico/Equipamento Afetado:"):
+        if variacao in texto_limpo and "Serviço/Equipamento Afetado:" not in texto_limpo:
+            texto_limpo = texto_limpo.replace(variacao, "Serviço/Equipamento Afetado:", 1)
 
     campos_faltantes = [campo for campo in CAMPOS_OBRIGATORIOS if campo not in texto_limpo]
     if campos_faltantes:
